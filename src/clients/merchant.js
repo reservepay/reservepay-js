@@ -16,9 +16,96 @@ import { Client } from 'webfunction';
  * @typedef {Object} AddContactArgs
  * @property {string} [external_id] - The external ID for the contact. Optional but must be unique if provided. 1–128 characters after trimming leading and trailing whitespace. Must start with a letter or digit. Remaining characters may be letters, digits, periods (`.`), underscores (`_`), colons (`:`), slashes (`/`), or hyphens (`-`). Blank or whitespace-only values are stored as null.
  * @property {string} [contact_email] - The email address for the contact. Either `contact_email` or `contact_mobile` must be provided.
- * @property {string} [contact_mobile] - The mobile number for the contact. Either `contact_email` or `contact_mobile` must be provided. Dashes and spaces are accepted and will be stripped automatically.
+ * @property {string} [contact_mobile] - The mobile number for the contact. Either `contact_email` or `contact_mobile` must be provided. Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters.
  * @property {string} [contact_name] - The name of the contact.
  * @property {boolean} [favorite] - Whether the contact is a favorite. Optional, defaults to false.
+ */
+
+/**
+ * @typedef {Object} AddContactInvoiceArgs
+ * @property {string} contact_id - The ID of the contact to invoice.
+ * @property {string} currency - The currency for the invoice. Supported currencies: THB, USD.
+ * @property {string} [number] - The manual invoice number. Must be unique. Optional at this stage, but required for invoice finalization.
+ * @property {string} [due_date] - The due date in YYYY-MM-DD format.
+ * @property {Array<any>} [adjustments] - Array of adjustments: { label: string, percentage: float, behavior: 'add'|'deduct' }
+ * @property {Array<any>} [taxes] - Complete tax configuration: { type: 'VAT'|'WHT', rate: number }. VAT is added and WHT is deducted; both are non-inclusive.
+ * @property {boolean} [auto_send] - Whether to send the invoice to the contact automatically upon finalization. Defaults to true.
+ */
+
+/**
+ * @typedef {Object} AdjustmentAttributes
+ * @property {string} label - The label or description of the adjustment.
+ * @property {number} percentage - The percentage value of the adjustment.
+ * @property {("add"|"deduct")} behavior - Whether the adjustment is added to or deducted from the amount.
+ * @property {(number|null)} [amount] - The calculated amount of the adjustment in subunits.
+ */
+
+/**
+ * @typedef {Object} ContactInvoiceLineAttributes
+ * @property {string} invoice_line_id - The unique identifier for the line item.
+ * @property {string} description - The description of the line item.
+ * @property {number} quantity - The quantity of the line item.
+ * @property {number} unit_price - The unit price of the line item in subunits.
+ * @property {number} amount - The total amount for this line item in subunits.
+ */
+
+/**
+ * @typedef {Object} ContactInvoiceTaxAttributes
+ * @property {("VAT"|"WHT")} type - The supported tax type.
+ * @property {number} rate - The tax rate in percentage.
+ * @property {number} amount - The calculated tax amount in subunits.
+ */
+
+/**
+ * @typedef {Object} AddContactInvoiceResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
+ */
+
+/**
+ * @typedef {Object} AddContactInvoiceLineArgs
+ * @property {string} invoice_id - The ID of the contact invoice.
+ * @property {string} description - Description of the item or service.
+ * @property {number} quantity - Quantity of the item.
+ * @property {number} unit_price - Unit price in subunits.
+ */
+
+/**
+ * @typedef {Object} AddContactInvoiceLineResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
  */
 
 /**
@@ -56,7 +143,8 @@ import { Client } from 'webfunction';
 
 /**
  * @typedef {Object} AddPaymentLinkArgs
- * @property {number} amount - The amount to collect in subunits according to ISO 4217. E.g., 1000 for 10.00 THB. Or 500 for 500 JPY.
+ * @property {number} [amount] - The amount to collect in subunits according to ISO 4217. E.g., 1000 for 10.00 THB. Or 500 for 500 JPY. Required when `amount_type` is `merchant_entered`; must be omitted when it is `customer_entered`.
+ * @property {("merchant_entered"|"customer_entered")} [amount_type] - Who enters the amount. `merchant_entered` uses `amount`; `customer_entered` lets the customer enter the amount on the checkout page. Defaults to `merchant_entered`.
  * @property {string} currency - The 3-letter ISO 4217 currency code (e.g., 'USD'). Must be a supported currency.
  * @property {("customer"|"merchant")} [interest_bearer] - Overrides who bears installment interest for this payment link. When omitted, the merchant's configured default is used.
  * @property {string} description - A description of the product or service being paid for.
@@ -101,7 +189,8 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [batch_id] - The ID of the batch that created this payment link, if any.
  * @property {string} payment_link_url - The URL of the payment link.
  * @property {("active"|"disabled"|"expired"|"paid")} status - The current status of the payment link.
- * @property {number} amount - The amount of the payment link in subunits.
+ * @property {(number|null)} [amount] - The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+ * @property {("merchant_entered"|"customer_entered")} amount_type - Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page).
  * @property {string} currency - The 3-letter ISO currency code.
  * @property {("customer"|"merchant"|null)} [interest_bearer] - The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used.
  * @property {string} description - The description of the payment link.
@@ -222,7 +311,8 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [batch_id] - The ID of the batch that created this payment link, if any.
  * @property {string} payment_link_url - The URL of the payment link.
  * @property {("active"|"disabled"|"expired"|"paid")} status - The current status of the payment link.
- * @property {number} amount - The amount of the payment link in subunits.
+ * @property {(number|null)} [amount] - The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+ * @property {("merchant_entered"|"customer_entered")} amount_type - Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page).
  * @property {string} currency - The 3-letter ISO currency code.
  * @property {("customer"|"merchant"|null)} [interest_bearer] - The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used.
  * @property {string} description - The description of the payment link.
@@ -275,6 +365,33 @@ import { Client } from 'webfunction';
 /**
  * @typedef {Object} DisconnectWebhookArgs
  * @property {string} webhook_id - The ID of the webhook to disconnect
+ */
+
+/**
+ * @typedef {Object} DuplicateContactInvoiceArgs
+ * @property {string} invoice_id - The ID of the contact invoice to duplicate.
+ */
+
+/**
+ * @typedef {Object} DuplicateContactInvoiceResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
  */
 
 /**
@@ -382,7 +499,8 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [batch_id] - The ID of the batch that created this payment link, if any.
  * @property {string} payment_link_url - The URL of the payment link.
  * @property {("active"|"disabled"|"expired"|"paid")} status - The current status of the payment link.
- * @property {number} amount - The amount of the payment link in subunits.
+ * @property {(number|null)} [amount] - The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+ * @property {("merchant_entered"|"customer_entered")} amount_type - Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page).
  * @property {string} currency - The 3-letter ISO currency code.
  * @property {("customer"|"merchant"|null)} [interest_bearer] - The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used.
  * @property {string} description - The description of the payment link.
@@ -427,7 +545,7 @@ import { Client } from 'webfunction';
 /**
  * @typedef {Object} FeeAttributes
  * @property {string} fee_id - The ID of the fee.
- * @property {("bank_account_validation"|"communication"|"dispute"|"installment"|"metadata"|"payment"|"payout"|"plan"|"refund"|"virtual_account")} kind - The type of fee.
+ * @property {("bank_account_validation"|"communication"|"contact_invoice"|"dispute"|"installment"|"metadata"|"payment"|"payout"|"plan"|"refund"|"virtual_account")} kind - The type of fee.
  * @property {string} parent_id - The ID of the billable item that this fee is attached to. For example, if the fee is a dispute fee, this would be the ID of the dispute.
  * @property {string} billing_code - The billing code of the fee.
  * @property {number} unit_amount - The unit amount of the fee, in subunits. I.e. how much is billed for each unit of the fee.
@@ -519,6 +637,7 @@ import { Client } from 'webfunction';
  * @typedef {Object} PayoutAttributes
  * @property {string} payout_id - The ID of the payout.
  * @property {(string|null)} [external_id] - The external ID of the payout.
+ * @property {(string|null)} [batch_id] - The ID of the batch that created this payout, if any.
  * @property {("SUCCESSFUL"|"SENT"|"PENDING"|"FAILED"|"CANCELLED"|"REQUESTED")} status - The current status of the payout.
  * @property {number} amount - The payout amount in subunits.
  * @property {string} currency - The currency code of the payout.
@@ -626,6 +745,33 @@ import { Client } from 'webfunction';
  */
 
 /**
+ * @typedef {Object} FinalizeContactInvoiceArgs
+ * @property {string} invoice_id - The ID of the contact invoice to finalize.
+ */
+
+/**
+ * @typedef {Object} FinalizeContactInvoiceResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
+ */
+
+/**
  * @typedef {Object} FindBankAccountArgs
  * @property {string} bank_account_id - The `bank_account_id` (either internal UID starting with 'bka_' or your external ID) to find.
  */
@@ -659,6 +805,7 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [error_message] - The failure reason when prepare or processing did not complete. Included when a background job failed.
  * @property {number} created_at - The timestamp when the batch was created.
  * @property {boolean} awaiting_authorization - True when any payout in this batch is still in the requested state.
+ * @property {("REQUESTED"|"APPROVED"|"REJECTED"|null)} [authorization_status] - Where approval of this batch's payouts stands. `REQUESTED` while any payout awaits a decision. Once none does, `APPROVED` when at least one payout was approved (a batch with both outcomes counts as approved), otherwise `REJECTED`. Null when no payout in the batch needed approval.
  */
 
 /**
@@ -700,6 +847,33 @@ import { Client } from 'webfunction';
  * @property {("QUEUED"|"PROCESSING"|"ACCEPTED"|"FAILED")} status - The current delivery status. `ACCEPTED` means the provider accepted the message.
  * @property {number} created_at - When the delivery was queued.
  * @property {(number|null)} [accepted_at] - When the provider accepted the message.
+ */
+
+/**
+ * @typedef {Object} FindContactInvoiceArgs
+ * @property {string} invoice_id - The ID of the contact invoice.
+ */
+
+/**
+ * @typedef {Object} FindContactInvoiceResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
  */
 
 /**
@@ -800,7 +974,8 @@ import { Client } from 'webfunction';
  * @property {string} name - The name of the key that you provided when creating it.
  * @property {boolean} revoked - Whether the key is revoked. If it is revoked, it cannot be used to make API requests.
  * @property {number} created_at - The timestamp of the key creation as a Unix timestamp.
- * @property {Array<"authorize_payout"|"manage_contacts"|"manage_developer_settings"|"manage_disputes"|"manage_payouts"|"manage_plan"|"manage_settings"|"manage_team"|"manage_terminals"|"manage_transactions"|"view_contacts"|"view_disputes"|"view_payouts"|"view_plan"|"view_settings"|"view_statements"|"view_team"|"view_transactions">} permissions - Permission tokens granted to this key.
+ * @property {Array<"authorize_payout"|"manage_contact_invoices"|"manage_contacts"|"manage_developer_settings"|"manage_disputes"|"manage_payouts"|"manage_plan"|"manage_settings"|"manage_team"|"manage_terminals"|"manage_transactions"|"view_contacts"|"view_disputes"|"view_payouts"|"view_plan"|"view_settings"|"view_statements"|"view_team"|"view_transactions">} permissions - Permission tokens granted to this key.
+ * @property {Array<string>} ip_allowlist - IPv4 CIDR ranges the key may be used from. If empty, the key can be used from any IP address.
  */
 
 /**
@@ -872,7 +1047,8 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [batch_id] - The ID of the batch that created this payment link, if any.
  * @property {string} payment_link_url - The URL of the payment link.
  * @property {("active"|"disabled"|"expired"|"paid")} status - The current status of the payment link.
- * @property {number} amount - The amount of the payment link in subunits.
+ * @property {(number|null)} [amount] - The amount of the payment link in subunits. Null when `amount_type` is `customer_entered`.
+ * @property {("merchant_entered"|"customer_entered")} amount_type - Who enters the amount: `merchant_entered` (set on the link) or `customer_entered` (entered on the checkout page).
  * @property {string} currency - The 3-letter ISO currency code.
  * @property {("customer"|"merchant"|null)} [interest_bearer] - The payment-link-specific installment interest bearer override. Null means the merchant's configured default is used.
  * @property {string} description - The description of the payment link.
@@ -895,6 +1071,7 @@ import { Client } from 'webfunction';
  * @typedef {Object} FindPayoutResult
  * @property {string} payout_id - The ID of the payout.
  * @property {(string|null)} [external_id] - The external ID of the payout.
+ * @property {(string|null)} [batch_id] - The ID of the batch that created this payout, if any.
  * @property {("SUCCESSFUL"|"SENT"|"PENDING"|"FAILED"|"CANCELLED"|"REQUESTED")} status - The current status of the payout.
  * @property {number} amount - The payout amount in subunits.
  * @property {string} currency - The currency code of the payout.
@@ -1117,7 +1294,7 @@ import { Client } from 'webfunction';
  * @property {number} [per_page] - Number of activity log entries to return per page (default: 25).
  * @property {string} [after] - Cursor for pagination - return entries created before this activity log UID.
  * @property {string} [before] - Cursor for pagination - return entries created after this activity log UID.
- * @property {("communication_channel_activated"|"dispute"|"dispute_challenged"|"dispute_conceded"|"dispute_escalated"|"invitation_accepted"|"payment_cancelled"|"payment_captured"|"payment_reversed"|"payment_voided"|"payout"|"payout_authorized"|"payout_created"|"payout_rejected"|"payout_requested"|"plan_switched"|"refund_created"|"user_invited"|"user_removed")} [activity_type] - Filter by activity type. Supported values:  #### Activity Groups * `dispute`: Includes all merchant-facing dispute status changes. Includes `dispute_challenged`, `dispute_escalated`, `dispute_conceded`. * `payout`: Includes all merchant-facing payout activities. Includes `payout_created`, `payout_requested`, `payout_authorized`, `payout_rejected`.  #### Individual Activities * `communication_channel_activated`: A communication channel became active * `dispute_challenged`: The dispute is being challenged by the merchant. * `dispute_conceded`: The merchant has conceded the dispute. * `dispute_escalated`: The dispute has been escalated to the provider. * `invitation_accepted`: An invitation to join the merchant team was accepted. * `payment_cancelled`: The payment was cancelled before it completed. * `payment_captured`: The payment funds have been captured. * `payment_reversed`: The payment was reversed (refunded or charged back). * `payment_voided`: The payment was voided and will not be processed. * `payout_authorized`: The payout has been authorized. * `payout_created`: The payout record was created. * `payout_rejected`: The payout was not authorized, and has been rejected. * `payout_requested`: The payout has been requested and needs to be authorized. * `plan_switched`: The merchant switched their subscription plan. * `refund_created`: A refund request was created. * `user_invited`: A new user was invited to the merchant team. * `user_removed`: A user was removed from the merchant team.
+ * @property {("communication_channel_activated"|"communication_channel_custom_email_requested"|"dispute"|"dispute_challenged"|"dispute_conceded"|"dispute_escalated"|"invitation_accepted"|"payment_cancelled"|"payment_captured"|"payment_reversed"|"payment_voided"|"payout"|"payout_authorized"|"payout_created"|"payout_rejected"|"payout_requested"|"plan_switched"|"refund_created"|"user_invited"|"user_removed")} [activity_type] - Filter by activity type. Supported values:  #### Activity Groups * `dispute`: Includes all merchant-facing dispute status changes. Includes `dispute_challenged`, `dispute_escalated`, `dispute_conceded`. * `payout`: Includes all merchant-facing payout activities. Includes `payout_created`, `payout_requested`, `payout_authorized`, `payout_rejected`.  #### Individual Activities * `communication_channel_activated`: A communication channel became active * `communication_channel_custom_email_requested`: A merchant requested a custom email sender * `dispute_challenged`: The dispute is being challenged by the merchant. * `dispute_conceded`: The merchant has conceded the dispute. * `dispute_escalated`: The dispute has been escalated to the provider. * `invitation_accepted`: An invitation to join the merchant team was accepted. * `payment_cancelled`: The payment was cancelled before it completed. * `payment_captured`: The payment funds have been captured. * `payment_reversed`: The payment was reversed (refunded or charged back). * `payment_voided`: The payment was voided and will not be processed. * `payout_authorized`: The payout has been authorized. * `payout_created`: The payout record was created. * `payout_rejected`: The payout was not authorized, and has been rejected. * `payout_requested`: The payout has been requested and needs to be authorized. * `plan_switched`: The merchant switched their subscription plan. * `refund_created`: A refund request was created. * `user_invited`: A new user was invited to the merchant team. * `user_removed`: A user was removed from the merchant team.
  * @property {string} [actor_email] - Filter by dashboard user email of the actor.
  * @property {string} [actor_key_id] - Filter by API key UID of the actor.
  * @property {string} [object_id] - Filter by the object this activity is about (maps to the log subject UID: payment, refund, payout, or merchant).
@@ -1129,7 +1306,7 @@ import { Client } from 'webfunction';
 /**
  * @typedef {Object} ActivityLogAttributes
  * @property {number} created_at - Unix timestamp when the activity was recorded.
- * @property {("COMMUNICATION_CHANNEL_ACTIVATED"|"DISPUTE_CHALLENGED"|"DISPUTE_CONCEDED"|"DISPUTE_ESCALATED"|"INVITATION_ACCEPTED"|"PAYMENT_CANCELLED"|"PAYMENT_CAPTURED"|"PAYMENT_REVERSED"|"PAYMENT_VOIDED"|"PAYOUT_AUTHORIZED"|"PAYOUT_CREATED"|"PAYOUT_REJECTED"|"PAYOUT_REQUESTED"|"PLAN_SWITCHED"|"REFUND_CREATED"|"USER_INVITED"|"USER_REMOVED")} activity_type - The activity recorded in the log. Supported values:  #### Activity Groups * `dispute`: Includes all merchant-facing dispute status changes. Includes `dispute_challenged`, `dispute_escalated`, `dispute_conceded`. * `payout`: Includes all merchant-facing payout activities. Includes `payout_created`, `payout_requested`, `payout_authorized`, `payout_rejected`.  #### Individual Activities * `communication_channel_activated`: A communication channel became active * `dispute_challenged`: The dispute is being challenged by the merchant. * `dispute_conceded`: The merchant has conceded the dispute. * `dispute_escalated`: The dispute has been escalated to the provider. * `invitation_accepted`: An invitation to join the merchant team was accepted. * `payment_cancelled`: The payment was cancelled before it completed. * `payment_captured`: The payment funds have been captured. * `payment_reversed`: The payment was reversed (refunded or charged back). * `payment_voided`: The payment was voided and will not be processed. * `payout_authorized`: The payout has been authorized. * `payout_created`: The payout record was created. * `payout_rejected`: The payout was not authorized, and has been rejected. * `payout_requested`: The payout has been requested and needs to be authorized. * `plan_switched`: The merchant switched their subscription plan. * `refund_created`: A refund request was created. * `user_invited`: A new user was invited to the merchant team. * `user_removed`: A user was removed from the merchant team.
+ * @property {("COMMUNICATION_CHANNEL_ACTIVATED"|"COMMUNICATION_CHANNEL_CUSTOM_EMAIL_REQUESTED"|"DISPUTE_CHALLENGED"|"DISPUTE_CONCEDED"|"DISPUTE_ESCALATED"|"INVITATION_ACCEPTED"|"PAYMENT_CANCELLED"|"PAYMENT_CAPTURED"|"PAYMENT_REVERSED"|"PAYMENT_VOIDED"|"PAYOUT_AUTHORIZED"|"PAYOUT_CREATED"|"PAYOUT_REJECTED"|"PAYOUT_REQUESTED"|"PLAN_SWITCHED"|"REFUND_CREATED"|"USER_INVITED"|"USER_REMOVED")} activity_type - The activity recorded in the log. Supported values:  #### Activity Groups * `dispute`: Includes all merchant-facing dispute status changes. Includes `dispute_challenged`, `dispute_escalated`, `dispute_conceded`. * `payout`: Includes all merchant-facing payout activities. Includes `payout_created`, `payout_requested`, `payout_authorized`, `payout_rejected`.  #### Individual Activities * `communication_channel_activated`: A communication channel became active * `communication_channel_custom_email_requested`: A merchant requested a custom email sender * `dispute_challenged`: The dispute is being challenged by the merchant. * `dispute_conceded`: The merchant has conceded the dispute. * `dispute_escalated`: The dispute has been escalated to the provider. * `invitation_accepted`: An invitation to join the merchant team was accepted. * `payment_cancelled`: The payment was cancelled before it completed. * `payment_captured`: The payment funds have been captured. * `payment_reversed`: The payment was reversed (refunded or charged back). * `payment_voided`: The payment was voided and will not be processed. * `payout_authorized`: The payout has been authorized. * `payout_created`: The payout record was created. * `payout_rejected`: The payout was not authorized, and has been rejected. * `payout_requested`: The payout has been requested and needs to be authorized. * `plan_switched`: The merchant switched their subscription plan. * `refund_created`: A refund request was created. * `user_invited`: A new user was invited to the merchant team. * `user_removed`: A user was removed from the merchant team.
  * @property {("USER"|"API_KEY"|"SYSTEM")} actor_type - Whether the action was performed by a dashboard user, an API key, or the system.
  * @property {(string|null)} [actor_email] - Email of the dashboard user who performed the action. Only set when actor_type is user. For internal admin actions, returns support@reservepay.com.
  * @property {(string|null)} [actor_key_id] - UID of the API key that performed the action. Only set when actor_type is api_key.
@@ -1205,6 +1382,7 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [error_message] - The failure reason when prepare or processing did not complete. Included when a background job failed.
  * @property {number} created_at - The timestamp when the batch was created.
  * @property {boolean} awaiting_authorization - True when any payout in this batch is still in the requested state.
+ * @property {("REQUESTED"|"APPROVED"|"REJECTED"|null)} [authorization_status] - Where approval of this batch's payouts stands. `REQUESTED` while any payout awaits a decision. Once none does, `APPROVED` when at least one payout was approved (a batch with both outcomes counts as approved), otherwise `REJECTED`. Null when no payout in the batch needed approval.
  */
 
 /**
@@ -1214,6 +1392,39 @@ import { Client } from 'webfunction';
  * @property {boolean} hasPrevious
  * @property {() => Promise<ListBatchesPage|null>} nextPage
  * @property {() => Promise<ListBatchesPage|null>} previousPage
+ */
+
+/**
+ * @typedef {Object} ListContactInvoicesArgs
+ * @property {number} [per_page] - Number of contact invoices to return per page.
+ * @property {string} [after] - Cursor for pagination - return contact invoices created before this invoice UID.
+ * @property {string} [before] - Cursor for pagination - return contact invoices created after this invoice UID.
+ */
+
+/**
+ * @typedef {Object} ListContactInvoicesPage
+ * @property {Array<any>} page
+ * @property {boolean} hasNext
+ * @property {boolean} hasPrevious
+ * @property {() => Promise<ListContactInvoicesPage|null>} nextPage
+ * @property {() => Promise<ListContactInvoicesPage|null>} previousPage
+ */
+
+/**
+ * @typedef {Object} ListContactInvoicesByContactArgs
+ * @property {string} contact_id - The ID of the contact.
+ * @property {number} [per_page] - Number of contact invoices to return per page.
+ * @property {string} [after] - Cursor for pagination - return contact invoices created after this invoice UID.
+ * @property {string} [before] - Cursor for pagination - return contact invoices created before this invoice UID.
+ */
+
+/**
+ * @typedef {Object} ListContactInvoicesByContactPage
+ * @property {Array<any>} page
+ * @property {boolean} hasNext
+ * @property {boolean} hasPrevious
+ * @property {() => Promise<ListContactInvoicesByContactPage|null>} nextPage
+ * @property {() => Promise<ListContactInvoicesByContactPage|null>} previousPage
  */
 
 /**
@@ -1735,6 +1946,39 @@ import { Client } from 'webfunction';
  */
 
 /**
+ * @typedef {Object} RemoveContactInvoiceArgs
+ * @property {string} invoice_id - The ID of the contact invoice to remove.
+ */
+
+/**
+ * @typedef {Object} RemoveContactInvoiceLineArgs
+ * @property {string} invoice_id - The ID of the contact invoice.
+ * @property {string} invoice_line_id - The ID of the line item to remove.
+ */
+
+/**
+ * @typedef {Object} RemoveContactInvoiceLineResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
+ */
+
+/**
  * @typedef {Object} RemoveFromMetadataSetArgs
  * @property {string} key - The unique key that identifies the metadata object.
  * @property {string} [path] - Optional dot-separated path within the metadata object.
@@ -1780,6 +2024,21 @@ import { Client } from 'webfunction';
  */
 
 /**
+ * @typedef {Object} RequestCommunicationChannelArgs
+ * @property {string} email - The sender address, including its domain.
+ */
+
+/**
+ * @typedef {Object} RequestCommunicationChannelResult
+ * @property {string} communication_channel_id - The ID of the communication channel.
+ * @property {("email"|"sms")} delivery - How messages are delivered on this channel.
+ * @property {(string|null)} [email] - The from-address for an email channel. Null for SMS.
+ * @property {(string|null)} [sender_name] - The sender name for an SMS channel. Null for email.
+ * @property {(true|false)} active - Whether this channel can be used to send. A merchant can have a default and a custom email channel active at the same time.
+ * @property {("active"|"pending_setup"|"inactive")} status - The channel status. Custom email stays `pending_setup` until setup is confirmed.
+ */
+
+/**
  * @typedef {Object} RequestPaymentArgs
  * @property {string} [card_id] - The ID of a previously saved card (starting with `crd_`) or your own external card identifier. The card must belong to the customer specified by one of the customer fields.  If neither `card_id` nor `token` is provided, the customer's default card will be used.
  * @property {string} [token] - A card token obtained from the `tokenize-card` endpoint. Each token can only be used once.  If neither `card_id` nor `token` is provided, the customer's default card will be used.
@@ -1793,6 +2052,33 @@ import { Client } from 'webfunction';
  * @property {string} [customer_mobile] - The customer's mobile number.
  * @property {string} [customer_name] - The customer's name.
  * @property {string} [save_card] - Option to save the card used in this payment to the contact. Only applicable when using a token (not a card_id). The card will be saved if the token is multi-use.  - `ADD`: Add the card to the contact without setting it as default - `DEFAULT`: Add the card to the contact and set it as the default card  If any error occurs while saving the card, it will be silently ignored and will not block the payment flow.
+ */
+
+/**
+ * @typedef {Object} ResendContactInvoiceArgs
+ * @property {string} invoice_id - The ID of the contact invoice to resend.
+ */
+
+/**
+ * @typedef {Object} ResendContactInvoiceResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
  */
 
 /**
@@ -1869,6 +2155,7 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [customer_mobile] - The mobile phone number of the customer
  * @property {(string|null)} [customer_name] - The name of the customer
  * @property {(string|null)} [external_id] - The merchant's internal reference for this checkout. Copied onto the payment when the customer pays.
+ * @property {boolean} capture - Whether the payment from this checkout is captured automatically. Installments and other payment methods that do not support authorization are always captured.
  * @property {string} redirect_url - The URL where the customer will be redirected to make payment
  * @property {(string|null)} [payment_id] - The unique identifier of the payment associated with this checkout. When nil, the payment has not been paid yet.
  */
@@ -2056,11 +2343,11 @@ import { Client } from 'webfunction';
  * @property {string} [bank_account_name] - The bank account name. Provide together with `bank_account_number`, `bank_code`, and `country_code` to create a new bank account on the contact. Cannot be used with `bank_account_id`.
  * @property {string} [bank_code] - The bank code. Provide together with `bank_account_number`, `bank_account_name`, and `country_code` to create a new bank account on the contact. Cannot be used with `bank_account_id`.
  * @property {string} [country_code] - The country code (e.g. `TH`). Provide together with `bank_account_number`, `bank_account_name`, and `bank_code` to create a new bank account on the contact. Cannot be used with `bank_account_id`.
- * @property {string} [mobile_number] - The recipient's mobile number for PromptPay payouts. Required when `payout_method` is `mobile_number`. Accepts local format (e.g. `0812223333`) or E.164 format (e.g. `+66812223333`). Dashes and spaces are accepted and will be stripped automatically (e.g. `081-222-3333`). If no country prefix is provided, it is inferred from the provider's country.
+ * @property {string} [mobile_number] - The recipient's mobile number for PromptPay payouts. Required when `payout_method` is `mobile_number`. Accepts local format (e.g. `0812223333`) or E.164 format (e.g. `+66812223333`). Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters (e.g. `081-222-3333`). If no country prefix is provided, it is inferred from the provider's country.
  * @property {string} [national_id] - The recipient's national ID (13 digits) for PromptPay payouts. Required when `payout_method` is `national_id`. Dashes and spaces are accepted and will be stripped automatically (e.g. `1-2345-67890-12-3`).
  * @property {string} [external_id] - Your unique reference for this payout. You can use this ID later to look up the payout instead of our payout ID. Must be unique within this merchant account's payouts. 1–128 characters after trimming leading and trailing whitespace. Must start with a letter or digit. Remaining characters may be letters, digits, periods (`.`), underscores (`_`), colons (`:`), slashes (`/`), or hyphens (`-`). Blank or whitespace-only values are stored as null.
  * @property {string} amount - The payout amount in the smallest currency unit (e.g. satang). For example, use 10000 for 100 THB. Must be a positive integer.
- * @property {string} [recipient_mobile] - The recipient's mobile number. If provided and `update_contact` is true (the default), the contact's mobile number is updated to this value. Dashes and spaces are accepted and will be stripped automatically.
+ * @property {string} [recipient_mobile] - The recipient's mobile number. If provided and `update_contact` is true (the default), the contact's mobile number is updated to this value. Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters.
  * @property {string} [recipient_name] - The recipient's name. If provided and `update_contact` is true (the default), the contact's name is updated to this value.
  * @property {string} [recipient_email] - The recipient's email address. If provided and `update_contact` is true (the default), the contact's email is updated to this value.
  * @property {(true|false)} [update_contact] - Whether to update the existing contact with `recipient_name`, `recipient_email`, and `recipient_mobile`. Defaults to true. If false, the existing contact's details are left unchanged; the provided values are only used to find the contact or to create a new one.
@@ -2106,6 +2393,7 @@ import { Client } from 'webfunction';
  * @property {string} amount - The payment amount in the smallest currency unit (e.g. cents). Must be a positive integer.
  * @property {string} currency - The three-letter ISO currency code (e.g. THB). Must match the funding currency configured for your provider.
  * @property {("customer"|"merchant")} [interest_bearer] - Overrides who bears installment interest for this checkout. When omitted, the merchant's configured default is used.
+ * @property {(true|false)} [capture] - If false, supported card payments are authorized without capture, so you can capture them later with `capture-payment`. Installments and other payment methods that do not support authorization are always captured. Defaults to true.
  * @property {string} return_url - The URL where we'll redirect your customer after they complete the payment flow. Should be a page that can handle both successful and failed payments. Must be a valid HTTP/HTTPS URL.
  * @property {string} [external_id] - Your unique reference for this checkout, such as an order or invoice number. It is copied onto the payment when the customer completes checkout, so you can look up the payment later instead of our payment ID. Must be unique within this merchant account's payments when the payment is created. 1–128 characters after trimming leading and trailing whitespace. Must start with a letter or digit. Remaining characters may be letters, digits, periods (`.`), underscores (`_`), colons (`:`), slashes (`/`), or hyphens (`-`). Blank or whitespace-only values are stored as null.
  * @property {string} [customer_id] - Either a Customer ID (starting with `cst_`) or your own external customer identifier. We'll link this payment to an existing customer if found, or create a new customer if not. This helps track payment history per customer.  If you provide your own external ID and a customer with that ID doesn't exist, we'll create a new customer using that ID as their external identifier.
@@ -2126,6 +2414,7 @@ import { Client } from 'webfunction';
  * @property {(string|null)} [customer_mobile] - The mobile phone number of the customer
  * @property {(string|null)} [customer_name] - The name of the customer
  * @property {(string|null)} [external_id] - The merchant's internal reference for this checkout. Copied onto the payment when the customer pays.
+ * @property {boolean} capture - Whether the payment from this checkout is captured automatically. Installments and other payment methods that do not support authorization are always captured.
  * @property {string} redirect_url - The URL where the customer will be redirected to make payment
  * @property {(string|null)} [payment_id] - The unique identifier of the payment associated with this checkout. When nil, the payment has not been paid yet.
  */
@@ -2255,9 +2544,73 @@ import { Client } from 'webfunction';
  * @typedef {Object} UpdateContactArgs
  * @property {string} contact_id - The `contact_id` (either internal UID or external ID) to update.
  * @property {string} [contact_email] - The new email address for the contact. Optional but must be unique if provided.
- * @property {string} [contact_mobile] - The new mobile number for the contact. Optional but must be unique if provided. Dashes and spaces are accepted and will be stripped automatically.
+ * @property {string} [contact_mobile] - The new mobile number for the contact. Optional but must be unique if provided. Any character other than a digit is removed automatically, including spaces, dashes, symbols and letters.
  * @property {string} [contact_name] - The name of the contact. Optional.
  * @property {boolean} [favorite] - Whether the contact is a favorite. Optional.
+ */
+
+/**
+ * @typedef {Object} UpdateContactInvoiceArgs
+ * @property {string} invoice_id - The ID of the contact invoice.
+ * @property {string} [currency] - The currency for the invoice. Supported currencies: THB, USD.
+ * @property {string} [number] - The manual invoice number. Must be unique per merchant.
+ * @property {string} [due_date] - The due date in YYYY-MM-DD format.
+ * @property {Array<any>} [adjustments] - Array of adjustments: { label: string, percentage: float, behavior: 'add'|'deduct' }
+ * @property {Array<any>} [taxes] - Complete replacement tax configuration: { type: 'VAT'|'WHT', rate: number }. VAT is added and WHT is deducted; both are non-inclusive.
+ * @property {boolean} [auto_send] - Whether to send the invoice automatically upon finalization.
+ */
+
+/**
+ * @typedef {Object} UpdateContactInvoiceResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
+ */
+
+/**
+ * @typedef {Object} UpdateContactInvoiceLineArgs
+ * @property {string} invoice_id - The ID of the contact invoice.
+ * @property {string} invoice_line_id - The ID of the line item to update.
+ * @property {string} [description] - Description of the item or service.
+ * @property {number} [quantity] - Quantity of the item.
+ * @property {number} [unit_price] - Unit price in subunits.
+ */
+
+/**
+ * @typedef {Object} UpdateContactInvoiceLineResult
+ * @property {string} invoice_id - The unique identifier for the contact invoice.
+ * @property {string} contact_id - The ID of the contact associated with this invoice.
+ * @property {(string|null)} [number] - The manual invoice number.
+ * @property {("pending"|"due"|"paid"|"cancelled")} status - The current status of the invoice.
+ * @property {string} currency - The 3-letter ISO currency code (e.g., 'THB').
+ * @property {(string|null)} [due_date] - The date when the invoice is due in ISO 8601 format.
+ * @property {number} subtotal - The sum of all line items before adjustments and taxes, in subunits.
+ * @property {number} amount_before_vat - The amount after sequential adjustments but before parallel taxes, in subunits.
+ * @property {number} amount - The total amount to be paid, in subunits.
+ * @property {Array<AdjustmentAttributes>} adjustments - The sequential adjustments applied to the subtotal.
+ * @property {(Object|null)} [billing_address] - The snapshotted billing address (available after finalization).
+ * @property {(string|null)} [invoice_link_token] - The token for the hosted invoice page (available after finalization).
+ * @property {boolean} auto_send - Whether to automatically send the invoice upon finalization.
+ * @property {(number|null)} [last_sent_at] - When the invoice was last sent (Unix timestamp).
+ * @property {number} sent_count - How many times the invoice has been sent.
+ * @property {number} created_at - The creation timestamp (Unix timestamp).
+ * @property {Array<ContactInvoiceLineAttributes>} lines - The line items associated with this invoice.
+ * @property {Array<ContactInvoiceTaxAttributes>} taxes - The parallel taxes applied to this invoice.
  */
 
 /**
@@ -2302,6 +2655,7 @@ import { Client } from 'webfunction';
  * @typedef {Object} UpdateKeyArgs
  * @property {string} key_id - The unique identifier of the API key you want to update. This ID was provided when the key was first generated.
  * @property {string} name - The new descriptive name for the key. Choose a name that clearly identifies the key's purpose and usage context.
+ * @property {Array<any>} [ip_allowlist] - The complete list of IPv4 CIDR ranges (e.g. `203.0.113.0/24`, or a single address such as `198.51.100.7`, which is treated as `/32`) the key may be used from. Up to 10 ranges are allowed. You can pass an array or a comma-separated string (e.g. `203.0.113.0/24,198.51.100.7`). IPv6 is not supported. Replaces the existing list; an empty array removes the restriction. If omitted, the existing list is unchanged.
  */
 
 /**
@@ -2395,7 +2749,7 @@ import { Client } from 'webfunction';
  * @property {("email"|"sms")} delivery - How messages are delivered on this channel.
  * @property {(string|null)} [email] - The from-address for an email channel. Null for SMS.
  * @property {(string|null)} [sender_name] - The sender name for an SMS channel. Null for email.
- * @property {(true|false)} active - Whether this channel is the active channel for its delivery.
+ * @property {(true|false)} active - Whether this channel can be used to send. A merchant can have a default and a custom email channel active at the same time.
  * @property {("active"|"pending_setup"|"inactive")} status - The channel status. Custom email stays `pending_setup` until setup is confirmed.
  */
 
@@ -2421,7 +2775,8 @@ import { Client } from 'webfunction';
  * @property {string} name - The name of the key that you provided when creating it.
  * @property {boolean} revoked - Whether the key is revoked. If it is revoked, it cannot be used to make API requests.
  * @property {number} created_at - The timestamp of the key creation as a Unix timestamp.
- * @property {Array<"authorize_payout"|"manage_contacts"|"manage_developer_settings"|"manage_disputes"|"manage_payouts"|"manage_plan"|"manage_settings"|"manage_team"|"manage_terminals"|"manage_transactions"|"view_contacts"|"view_disputes"|"view_payouts"|"view_plan"|"view_settings"|"view_statements"|"view_team"|"view_transactions">} permissions - Permission tokens granted to this key.
+ * @property {Array<"authorize_payout"|"manage_contact_invoices"|"manage_contacts"|"manage_developer_settings"|"manage_disputes"|"manage_payouts"|"manage_plan"|"manage_settings"|"manage_team"|"manage_terminals"|"manage_transactions"|"view_contacts"|"view_disputes"|"view_payouts"|"view_plan"|"view_settings"|"view_statements"|"view_team"|"view_transactions">} permissions - Permission tokens granted to this key.
+ * @property {Array<string>} ip_allowlist - IPv4 CIDR ranges the key may be used from. If empty, the key can be used from any IP address.
  */
 
 /**
@@ -2454,7 +2809,7 @@ import { Client } from 'webfunction';
 /**
  * @typedef {Object} PlanSkuAttributes
  * @property {string} code - The code of the SKU.
- * @property {("DISPUTE"|"INSTALLMENT"|"PLAN"|"PAYOUT"|"REFUND"|"METADATA"|"VIRTUAL_ACCOUNT"|"BANK_ACCOUNT_VALIDATION"|"COMMUNICATION"|"PAYMENT")} category - The category of the SKU. I.e. what type of billable it applies to.
+ * @property {("DISPUTE"|"INSTALLMENT"|"PLAN"|"PAYOUT"|"REFUND"|"CONTACT_INVOICE"|"METADATA"|"VIRTUAL_ACCOUNT"|"BANK_ACCOUNT_VALIDATION"|"COMMUNICATION"|"PAYMENT")} category - The category of the SKU. I.e. what type of billable it applies to.
  * @property {(number|null)} [unit_price] - The unit price of the SKU. Each billable item is charged this amount.
  * @property {(number|null)} [percentage_fee] - The percentage fee of the SKU. Each billable item is charged this percentage of its billable amount. E.g. for payments and payouts, that's the percentage of the payment `amount`.
  * @property {("SUM"|"HIGHER_OF"|"LOWER_OF")} fee_calculation_method - How unit_price and percentage_fee are combined into a fee for daily statements.  - SUM: Both are charged. - HIGHER_OF: The higher of the two is charged. I.e. unit_price acts as a minimum. E.g. 3% with a minimum fee of 10 THB. - LOWER_OF: The lower of the two is charged. I.e. unit_price acts as a maximum. E.g. 3% with a maximum fee of 10 THB.
@@ -2484,7 +2839,7 @@ import { Client } from 'webfunction';
  * @property {string} name - The name of the role.
  * @property {string} description - A brief description of the role's purpose and permissions.
  * @property {(true|false)} custom - Indicates whether the role is a custom role created by the merchant or a default system role.
- * @property {Array<"authorize_payout"|"view_team"|"view_settings"|"view_contacts"|"view_transactions"|"view_statements"|"view_payouts"|"view_plan"|"view_disputes"|"manage_team"|"manage_settings"|"manage_contacts"|"manage_transactions"|"manage_payouts"|"manage_plan"|"manage_developer_settings"|"manage_terminals"|"manage_disputes">} permissions - An array of permissions the role gives.
+ * @property {Array<"authorize_payout"|"view_team"|"view_settings"|"view_contacts"|"view_transactions"|"view_statements"|"view_payouts"|"view_plan"|"view_disputes"|"manage_team"|"manage_settings"|"manage_contacts"|"manage_transactions"|"manage_payouts"|"manage_plan"|"manage_developer_settings"|"manage_terminals"|"manage_disputes"|"manage_contact_invoices">} permissions - An array of permissions the role gives.
  */
 
 /**
@@ -2653,6 +3008,13 @@ import { Client } from 'webfunction';
  * Adds a new contact for the merchant. Either `contact_email` or `contact_mobile` must be provided.
  * The service will check for existing contacts with the same ID, email, or mobile number
  * and raise a conflict error if any duplicates are found.
+ * @property {(args: AddContactInvoiceArgs) => Promise<AddContactInvoiceResult>} addContactInvoice - ## Add contact invoice
+ * 
+ * Creates a new draft contact invoice. The invoice starts in `pending` state.
+ * Adjustments and supported taxes can be configured when the invoice is created.
+ * @property {(args: AddContactInvoiceLineArgs) => Promise<AddContactInvoiceLineResult>} addContactInvoiceLine - ## Add contact invoice line
+ * 
+ * Adds a new line item to a pending contact invoice.
  * @property {(args: AddKeyPersonArgs) => Promise<string>} addKeyPerson - ## Add a key person
  * 
  * Add a key person to your business merchant account. Key people are individuals
@@ -2678,6 +3040,8 @@ import { Client } from 'webfunction';
  * 
  * Create a new payment link that can be shared with customers to collect payments.
  * A payment link is a unique URL that redirects customers to a hosted checkout page.
+ * 
+ * By default the merchant sets the amount. Pass `amount_type: customer_entered` to let the customer enter it on the checkout page instead.
  * 
  * If no `installation_*` attributes are provided, the merchant's default link installation will be used.
  * If any `installation_*` attributes (like `installation_email_capture`) are provided,
@@ -2805,6 +3169,9 @@ import { Client } from 'webfunction';
  * 
  * Disconnects an existing webhook endpoint. Once disconnected, the endpoint will no longer receive
  * any event notifications.
+ * @property {(args: DuplicateContactInvoiceArgs) => Promise<DuplicateContactInvoiceResult>} duplicateContactInvoice - ## Duplicate contact invoice
+ * 
+ * Creates a new pending copy of an existing contact invoice. The number and delivery history are cleared.
  * @property {(args: EnableInstallationArgs) => Promise<boolean>} enableInstallation - ## Enable an SDK installation
  * 
  * Re-enable a previously disabled SDK installation. Once enabled, the installation
@@ -2918,6 +3285,10 @@ import { Client } from 'webfunction';
  * - **Date range support**: Support for specific dates, datetimes, date ranges, datetime ranges, and keywords
  * - **Pagination**: Efficient cursor-based pagination
  * - **Merchant-scoped**: Only returns topups for the authenticated merchant
+ * @property {(args: FinalizeContactInvoiceArgs) => Promise<FinalizeContactInvoiceResult>} finalizeContactInvoice - ## Finalize contact invoice
+ * 
+ * Finalizes a pending contact invoice, transitioning its status to `due`.
+ * This action snapshots the billing address, generates a secure link, and locks the invoice.
  * @property {(args: FindBankAccountArgs) => Promise<FindBankAccountResult>} findBankAccount - ## Find bank account
  * 
  * Retrieves details about a specific bank account. The `bank_account_id` can be either the internal
@@ -2928,7 +3299,7 @@ import { Client } from 'webfunction';
  * 
  * Retrieve a batch by ID, including its current status, any prepare or processing error,
  * the preview download URL when prepare has completed, and the result download URL when
- * processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested.
+ * processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
  * @property {(args?: FindCardArgs) => Promise<FindCardResult>} findCard - ## Find card
  * 
  * Find a card by its ID or token. Either card_id or token must be provided.
@@ -2941,6 +3312,9 @@ import { Client } from 'webfunction';
  * @property {(args: FindCommunicationDeliveryArgs) => Promise<FindCommunicationDeliveryResult>} findCommunicationDelivery - ## Find a communication delivery
  * 
  * Retrieves a communication delivery queued by send-payment-link, including its latest status.
+ * @property {(args: FindContactInvoiceArgs) => Promise<FindContactInvoiceResult>} findContactInvoice - ## Find contact invoice
+ * 
+ * Retrieves a single contact invoice by its UID, including all line items and taxes.
  * @property {(args: FindDisputeArgs) => Promise<FindDisputeResult>} findDispute - ## Find dispute
  * 
  * Returns the details of a specific dispute.
@@ -3067,7 +3441,7 @@ import { Client } from 'webfunction';
  * 
  * Returns a paginated list of batches for the authenticated merchant, newest first.
  * A caller only receives batch types their permissions allow.
- * `awaiting_authorization` is true when any payout in the batch is still requested.
+ * `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
  * 
  * Optionally filter by `type` to return only batches of that kind (for example `PAYMENT_LINK`).
  * @property {(args?: any) => Promise<Array<CommunicationChannelAttributes>>} listCommunicationChannels - ## List communication channels
@@ -3075,6 +3449,12 @@ import { Client } from 'webfunction';
  * Returns the communication channels configured for this merchant.
  * 
  * This endpoint requires authentication.
+ * @property {(args?: ListContactInvoicesArgs) => Promise<ListContactInvoicesPage>} listContactInvoices - ## List contact invoices
+ * 
+ * Lists all contact invoices for the current merchant, ordered by creation date (newest first).
+ * @property {(args: ListContactInvoicesByContactArgs) => Promise<ListContactInvoicesByContactPage>} listContactInvoicesByContact - ## List contact invoices by contact
+ * 
+ * Lists all contact invoices for a specific contact, ordered by creation date (newest first).
  * @property {(args?: ListContactsArgs) => Promise<ListContactsPage>} listContacts - ## List contacts
  * 
  * Returns a paginated list of all contacts for the authenticated merchant.
@@ -3327,6 +3707,12 @@ import { Client } from 'webfunction';
  * 
  * Removes a contact by its ID. The `contact_id` can be either the internal UID (starting with `ctc_`)
  * or the external ID provided when the contact was created.
+ * @property {(args: RemoveContactInvoiceArgs) => Promise<boolean>} removeContactInvoice - ## Remove contact invoice
+ * 
+ * Deletes a pending contact invoice. If the invoice is not in `pending` state, it cannot be deleted.
+ * @property {(args: RemoveContactInvoiceLineArgs) => Promise<RemoveContactInvoiceLineResult>} removeContactInvoiceLine - ## Remove contact invoice line
+ * 
+ * Removes a line item from a pending contact invoice.
  * @property {(args: RemoveFromMetadataSetArgs) => Promise<boolean>} removeFromMetadataSet - ## Remove from metadata set
  * 
  * Removes an item from a metadata set. A metadata set is an array of unique values. This endpoint
@@ -3392,6 +3778,19 @@ import { Client } from 'webfunction';
  * @property {(args: RemoveTerminalArgs) => Promise<boolean>} removeTerminal - ## Remove a terminal
  * 
  * Remove a terminal from the merchant account by performing a soft delete.
+ * @property {(args: RequestCommunicationChannelArgs) => Promise<RequestCommunicationChannelResult>} requestCommunicationChannel - ## Request a communication channel
+ * 
+ * Requests a custom email sender for this merchant. The channel starts with status
+ * `pending_setup` and cannot send until Reservepay confirms the setup. Once confirmed,
+ * it is active alongside the default Reservepay sender, and either can be used to send.
+ * 
+ * A merchant has one custom email sender. Once it is requested, the address can only
+ * be changed through support, including while the channel is `pending_setup`.
+ * 
+ * Only email senders can be requested. SMS channels are set up through support.
+ * 
+ * Only live merchants can request a custom email sender. Test merchants send with
+ * the Reservepay default sender.
  * @property {(args: RequestPaymentArgs) => Promise<string>} requestPayment - ## Request a payment
  * 
  * Start a card payment directly from your server without requiring customer
@@ -3406,6 +3805,9 @@ import { Client } from 'webfunction';
  * 
  * Your merchant account must have the MIT flag enabled for the card payment
  * method to use this endpoint.
+ * @property {(args: ResendContactInvoiceArgs) => Promise<ResendContactInvoiceResult>} resendContactInvoice - ## Resend contact invoice
+ * 
+ * Manually triggers a resend of the contact invoice. This updates the `sent_count` and `last_sent_at` timestamp.
  * @property {(args: ResetTerminalArgs) => Promise<boolean>} resetTerminal - ## Reset a terminal
  * 
  * Reset the device binding and revoke the current API key for the given terminal.
@@ -3901,6 +4303,13 @@ import { Client } from 'webfunction';
  * Updates an existing contact. The `contact_id` can be either the internal UID
  * (starting with `ctc_`) or the external ID.
  * The service will check for conflicts with other contacts if the new values already exist.
+ * @property {(args: UpdateContactInvoiceArgs) => Promise<UpdateContactInvoiceResult>} updateContactInvoice - ## Update contact invoice
+ * 
+ * Updates the header attributes of a pending contact invoice.
+ * If the invoice is already finalized (status is not `pending`), this service will raise an error.
+ * @property {(args: UpdateContactInvoiceLineArgs) => Promise<UpdateContactInvoiceLineResult>} updateContactInvoiceLine - ## Update contact invoice line
+ * 
+ * Updates an existing line item in a pending contact invoice.
  * @property {(args: UpdateIndividualDetailsArgs) => Promise<boolean>} updateIndividualDetails - ## Update individual details
  * 
  * Updates personal and contact information for an individual merchant account during the onboarding process.
@@ -3929,10 +4338,16 @@ import { Client } from 'webfunction';
  * Foreign nationals must register as a business entity instead of an individual merchant.
  * @property {(args: UpdateKeyArgs) => Promise<boolean>} updateKey - ## Update an API key
  * 
- * Update the name of an existing API key for your merchant account. This allows you to change the descriptive
- * name that helps identify the key's purpose.
+ * Update the name and, optionally, the IP allowlist of an existing API key for your merchant account.
+ * The name is a descriptive label that helps identify the key's purpose.
  * 
- * The key's actual value and functionality remain unchanged - only the display name is modified.
+ * The key's actual value and permissions remain unchanged. If you supply `ip_allowlist`, it replaces the
+ * key's current list of allowed IPv4 CIDR ranges, so you can use it to add, edit or remove ranges. Send an
+ * empty array to remove the restriction entirely. If you omit `ip_allowlist`, the current list is left
+ * untouched. Once a key has an allowlist, requests made with it from any other IP address are rejected.
+ * 
+ * Changing `ip_allowlist` is a sensitive operation and requires an authenticated user session. Requests authenticated with an API key can still rename a key, but are rejected with
+ * `FORBIDDEN` if they supply `ip_allowlist`.
  * @property {(args: UpdateKeyPersonArgs) => Promise<boolean>} updateKeyPerson - ## Update a key person
  * 
  * Update details of a key person in your business merchant account. Key people are individuals
@@ -4029,6 +4444,39 @@ export async function createClient(options = {}) {
     },
 
     /**
+     * ## Add contact invoice
+     *
+     * Creates a new draft contact invoice. The invoice starts in `pending` state.
+     * Adjustments and supported taxes can be configured when the invoice is created.
+     *
+     * @param {AddContactInvoiceArgs} args
+     * @returns {Promise<AddContactInvoiceResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact was not found.
+     * @throws {import('webfunction').BadRequestError} VALIDATION_ERROR - Validation failed for the provided attributes.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    addContactInvoice(args) {
+      return rawClient.call('add-contact-invoice', args);
+    },
+
+    /**
+     * ## Add contact invoice line
+     *
+     * Adds a new line item to a pending contact invoice.
+     *
+     * @param {AddContactInvoiceLineArgs} args
+     * @returns {Promise<AddContactInvoiceLineResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - The invoice is locked and cannot be modified.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    addContactInvoiceLine(args) {
+      return rawClient.call('add-contact-invoice-line', args);
+    },
+
+    /**
      * ## Add a key person
      *
      * Add a key person to your business merchant account. Key people are individuals
@@ -4070,6 +4518,8 @@ export async function createClient(options = {}) {
      *
      * Create a new payment link that can be shared with customers to collect payments.
      * A payment link is a unique URL that redirects customers to a hosted checkout page.
+     *
+     * By default the merchant sets the amount. Pass `amount_type: customer_entered` to let the customer enter it on the checkout page instead.
      *
      * If no `installation_*` attributes are provided, the merchant's default link installation will be used.
      * If any `installation_*` attributes (like `installation_email_capture`) are provided,
@@ -4457,6 +4907,21 @@ export async function createClient(options = {}) {
     },
 
     /**
+     * ## Duplicate contact invoice
+     *
+     * Creates a new pending copy of an existing contact invoice. The number and delivery history are cleared.
+     *
+     * @param {DuplicateContactInvoiceArgs} args
+     * @returns {Promise<DuplicateContactInvoiceResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    duplicateContactInvoice(args) {
+      return rawClient.call('duplicate-contact-invoice', args);
+    },
+
+    /**
      * ## Enable an SDK installation
      *
      * Re-enable a previously disabled SDK installation. Once enabled, the installation
@@ -4687,6 +5152,23 @@ export async function createClient(options = {}) {
     },
 
     /**
+     * ## Finalize contact invoice
+     *
+     * Finalizes a pending contact invoice, transitioning its status to `due`.
+     * This action snapshots the billing address, generates a secure link, and locks the invoice.
+     *
+     * @param {FinalizeContactInvoiceArgs} args
+     * @returns {Promise<FinalizeContactInvoiceResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').BadRequestError} VALIDATION_ERROR - Finalization failed (e.g., missing invoice number or amount below minimum).
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    finalizeContactInvoice(args) {
+      return rawClient.call('finalize-contact-invoice', args);
+    },
+
+    /**
      * ## Find bank account
      *
      * Retrieves details about a specific bank account. The `bank_account_id` can be either the internal
@@ -4710,7 +5192,7 @@ export async function createClient(options = {}) {
      *
      * Retrieve a batch by ID, including its current status, any prepare or processing error,
      * the preview download URL when prepare has completed, and the result download URL when
-     * processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested.
+     * processing has completed. `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
      *
      * @param {FindBatchArgs} args
      * @returns {Promise<FindBatchResult>}
@@ -4757,6 +5239,21 @@ export async function createClient(options = {}) {
      */
     findCommunicationDelivery(args) {
       return rawClient.call('find-communication-delivery', args);
+    },
+
+    /**
+     * ## Find contact invoice
+     *
+     * Retrieves a single contact invoice by its UID, including all line items and taxes.
+     *
+     * @param {FindContactInvoiceArgs} args
+     * @returns {Promise<FindContactInvoiceResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    findContactInvoice(args) {
+      return rawClient.call('find-contact-invoice', args);
     },
 
     /**
@@ -5187,7 +5684,7 @@ export async function createClient(options = {}) {
      *
      * Returns a paginated list of batches for the authenticated merchant, newest first.
      * A caller only receives batch types their permissions allow.
-     * `awaiting_authorization` is true when any payout in the batch is still requested.
+     * `awaiting_authorization` is true when any payout in the batch is still requested, and `authorization_status` says whether the batch's payouts are requested, approved or rejected.
      *
      * Optionally filter by `type` to return only batches of that kind (for example `PAYMENT_LINK`).
      *
@@ -5214,6 +5711,35 @@ export async function createClient(options = {}) {
      */
     listCommunicationChannels(args) {
       return rawClient.call('list-communication-channels', args);
+    },
+
+    /**
+     * ## List contact invoices
+     *
+     * Lists all contact invoices for the current merchant, ordered by creation date (newest first).
+     *
+     * @param {ListContactInvoicesArgs} [args]
+     * @returns {Promise<ListContactInvoicesPage>}
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    listContactInvoices(args) {
+      return rawClient.call('list-contact-invoices', args);
+    },
+
+    /**
+     * ## List contact invoices by contact
+     *
+     * Lists all contact invoices for a specific contact, ordered by creation date (newest first).
+     *
+     * @param {ListContactInvoicesByContactArgs} args
+     * @returns {Promise<ListContactInvoicesByContactPage>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact was not found.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    listContactInvoicesByContact(args) {
+      return rawClient.call('list-contact-invoices-by-contact', args);
     },
 
     /**
@@ -5914,6 +6440,38 @@ export async function createClient(options = {}) {
     },
 
     /**
+     * ## Remove contact invoice
+     *
+     * Deletes a pending contact invoice. If the invoice is not in `pending` state, it cannot be deleted.
+     *
+     * @param {RemoveContactInvoiceArgs} args
+     * @returns {Promise<boolean>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - The contact invoice is not in pending state and cannot be deleted.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    removeContactInvoice(args) {
+      return rawClient.call('remove-contact-invoice', args);
+    },
+
+    /**
+     * ## Remove contact invoice line
+     *
+     * Removes a line item from a pending contact invoice.
+     *
+     * @param {RemoveContactInvoiceLineArgs} args
+     * @returns {Promise<RemoveContactInvoiceLineResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice or line item was not found.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - The invoice is locked and cannot be modified.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    removeContactInvoiceLine(args) {
+      return rawClient.call('remove-contact-invoice-line', args);
+    },
+
+    /**
      * ## Remove from metadata set
      *
      * Removes an item from a metadata set. A metadata set is an array of unique values. This endpoint
@@ -6081,6 +6639,32 @@ export async function createClient(options = {}) {
     },
 
     /**
+     * ## Request a communication channel
+     *
+     * Requests a custom email sender for this merchant. The channel starts with status
+     * `pending_setup` and cannot send until Reservepay confirms the setup. Once confirmed,
+     * it is active alongside the default Reservepay sender, and either can be used to send.
+     *
+     * A merchant has one custom email sender. Once it is requested, the address can only
+     * be changed through support, including while the channel is `pending_setup`.
+     *
+     * Only email senders can be requested. SMS channels are set up through support.
+     *
+     * Only live merchants can request a custom email sender. Test merchants send with
+     * the Reservepay default sender.
+     *
+     * @param {RequestCommunicationChannelArgs} args
+     * @returns {Promise<RequestCommunicationChannelResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_ALLOWED - Custom email senders can only be requested by live merchants. This error occurs
+     * when the authenticated merchant is a test merchant.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    requestCommunicationChannel(args) {
+      return rawClient.call('request-communication-channel', args);
+    },
+
+    /**
      * ## Request a payment
      *
      * Start a card payment directly from your server without requiring customer
@@ -6114,6 +6698,22 @@ export async function createClient(options = {}) {
      */
     requestPayment(args) {
       return rawClient.call('request-payment', args);
+    },
+
+    /**
+     * ## Resend contact invoice
+     *
+     * Manually triggers a resend of the contact invoice. This updates the `sent_count` and `last_sent_at` timestamp.
+     *
+     * @param {ResendContactInvoiceArgs} args
+     * @returns {Promise<ResendContactInvoiceResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - Only finalized (due) or paid invoices can be sent.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    resendContactInvoice(args) {
+      return rawClient.call('resend-contact-invoice', args);
     },
 
     /**
@@ -6721,7 +7321,7 @@ export async function createClient(options = {}) {
      * @throws {import('webfunction').BadRequestError} INVALID_OPERATION - The contact does not have a primary bank account. Please specify a bank_account_id.
      * @throws {import('webfunction').BadRequestError} INSUFFICIENT_BALANCE - The merchant does not have sufficient balance to complete this payout.
      * The requested amount exceeds the available balance in the merchant's account.
-     * @throws {import('webfunction').BadRequestError} INVALID_MOBILE_NUMBER - The mobile number must be a valid local number (e.g. 0812223333) or E.164 number (e.g. +66812223333).
+     * @throws {import('webfunction').BadRequestError} INVALID_MOBILE_NUMBER - The mobile number is invalid. It must contain digits, and be a valid local number (e.g. 0812223333) or E.164 number (e.g. +66812223333).
      * @throws {import('webfunction').BadRequestError} INVALID_NATIONAL_ID - The national ID must be exactly 13 digits.
      * @throws {import('webfunction').BadRequestError} INVALID_AMOUNT - The payout amount exceeds the merchant or payout method limits.
      * @throws {import('webfunction').BadRequestError} PAYOUTS_BLOCKED - Payouts are currently blocked for this merchant.
@@ -7190,6 +7790,40 @@ export async function createClient(options = {}) {
     },
 
     /**
+     * ## Update contact invoice
+     *
+     * Updates the header attributes of a pending contact invoice.
+     * If the invoice is already finalized (status is not `pending`), this service will raise an error.
+     *
+     * @param {UpdateContactInvoiceArgs} args
+     * @returns {Promise<UpdateContactInvoiceResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice was not found.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - The contact invoice is not in pending state and cannot be modified.
+     * @throws {import('webfunction').BadRequestError} VALIDATION_ERROR - Validation failed for the provided attributes.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    updateContactInvoice(args) {
+      return rawClient.call('update-contact-invoice', args);
+    },
+
+    /**
+     * ## Update contact invoice line
+     *
+     * Updates an existing line item in a pending contact invoice.
+     *
+     * @param {UpdateContactInvoiceLineArgs} args
+     * @returns {Promise<UpdateContactInvoiceLineResult>}
+     * @throws {import('webfunction').BadRequestError} NOT_FOUND - The contact invoice or line item was not found.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - The invoice is locked and cannot be modified.
+     * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
+     * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
+     */
+    updateContactInvoiceLine(args) {
+      return rawClient.call('update-contact-invoice-line', args);
+    },
+
+    /**
      * ## Update individual details
      *
      * Updates personal and contact information for an individual merchant account during the onboarding process.
@@ -7232,14 +7866,21 @@ export async function createClient(options = {}) {
     /**
      * ## Update an API key
      *
-     * Update the name of an existing API key for your merchant account. This allows you to change the descriptive
-     * name that helps identify the key's purpose.
+     * Update the name and, optionally, the IP allowlist of an existing API key for your merchant account.
+     * The name is a descriptive label that helps identify the key's purpose.
      *
-     * The key's actual value and functionality remain unchanged - only the display name is modified.
+     * The key's actual value and permissions remain unchanged. If you supply `ip_allowlist`, it replaces the
+     * key's current list of allowed IPv4 CIDR ranges, so you can use it to add, edit or remove ranges. Send an
+     * empty array to remove the restriction entirely. If you omit `ip_allowlist`, the current list is left
+     * untouched. Once a key has an allowlist, requests made with it from any other IP address are rejected.
+     *
+     * Changing `ip_allowlist` is a sensitive operation and requires an authenticated user session. Requests authenticated with an API key can still rename a key, but are rejected with
+     * `FORBIDDEN` if they supply `ip_allowlist`.
      *
      * @param {UpdateKeyArgs} args
      * @returns {Promise<boolean>}
      * @throws {import('webfunction').BadRequestError} NOT_FOUND - This error occurs when no active API key with the provided ID exists in your merchant account.
+     * @throws {import('webfunction').BadRequestError} FORBIDDEN - This error occurs when `ip_allowlist` is supplied on a request authenticated with an API key rather than a user session.
      * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
      * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
      */

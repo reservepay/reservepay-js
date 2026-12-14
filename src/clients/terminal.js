@@ -39,6 +39,8 @@ import { Client } from 'webfunction';
  * @typedef {Object} BankAttributes
  * @property {string} name - The name of the bank offering the installment plans.
  * @property {string} display_name - The display name of the bank
+ * @property {(number|null)} [min_amount] - The lowest payment amount, in the smallest currency unit, that any of this bank's installment plans accepts. `null` when a plan has no minimum. Hide the bank when the payment amount is below it. An amount within the range may still have no plan; `list-installment-plans` returns the exact plans.
+ * @property {(number|null)} [max_amount] - The highest payment amount, in the smallest currency unit, that any of this bank's installment plans accepts. `null` when a plan has no maximum. Hide the bank when the payment amount is above it.
  */
 
 /**
@@ -49,7 +51,7 @@ import { Client } from 'webfunction';
  * @property {string} category - The category of the payment method.
  * @property {boolean} requires_address - Whether the SDK should show billing-address fields for this payment method. This combines the installation's `address_capture` setting with the payment method's address requirement.
  * @property {Array<string>} required_fields - The billing-address fields the SDK should require. Installation-level required capture uses the payment method's configured fields; an empty configuration uses every field except `street_address_2`.
- * @property {Array<BankAttributes>} banks - The banks offering installment plans for this payment method and interest bearer. Always empty for payment methods that are not installments.
+ * @property {Array<BankAttributes>} banks - The banks offering installment plans for this payment method and interest bearer, each with the payment amount range its plans accept. Always empty for payment methods that are not installments.
  */
 
 /**
