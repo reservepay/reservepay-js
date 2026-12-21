@@ -532,7 +532,7 @@ import { Client } from 'webfunction';
  * @property {string} [authorized_at] - Filter by authorize date/time. Supports: specific date (YYYY-MM-DD), datetime (ISO8601), date range (YYYY-MM-DD..YYYY-MM-DD), datetime range (ISO8601..ISO8601), or keywords (today, yesterday, `this_week`, `last_week`, `this_month`, `last_month`)
  * @property {string} [captured_at] - Filter by capture date/time. Supports: specific date (YYYY-MM-DD), datetime (ISO8601), date range (YYYY-MM-DD..YYYY-MM-DD), datetime range (ISO8601..ISO8601), or keywords (today, yesterday, `this_week`, `last_week`, `this_month`, `last_month`)
  * @property {string} [payment_method] - Filter by payment method name. Examples: 'card', 'promptpay', 'k_plus'
- * @property {string} [payment_method_category] - Filter by payment method category, as configured for each payment method. Returns payments from any payment method in that category. Must match the category exactly, including case. Examples: 'mobile_banking', 'wallet'
+ * @property {string} [payment_method_category] - Filter by payment method category, as configured for each payment method. Returns payments from any payment method in that category. Must match the category exactly, including case. The 'wallet' wildcard matches all payment methods in the 'ewallet_app' and 'scan_to_pay' categories except 'promptpay'. Examples: 'mobile_banking', 'wallet'
  * @property {string} [issuer_id] - Filter by installment issuer ID, as returned by `list-installment-issuers`. Matches payments made with a card from that issuer, and installment payments whose installment plan is for that issuer. Combine with `payment_method: 'installment'` to return installment payments only. Examples: `bng_1234567890`
  * @property {string} [currency] - Filter by currency code. Examples: 'THB', 'USD'. Case-insensitive.
  * @property {string} [amount] - Filter by amount. Supports: exact amount (1000), range (1000..5000), or boundless ranges (1000.. or ..5000). Amounts are in the smallest currency unit (cents for USD).
@@ -7512,7 +7512,7 @@ export async function createClient(options = {}) {
      * @param {StartPaymentOnTerminalArgs} args
      * @returns {Promise<boolean>}
      * @throws {import('webfunction').BadRequestError} NOT_FOUND - The terminal could not be found.
-     * @throws {import('webfunction').BadRequestError} INVALID_ARGUMENT - The payment method is not allowed or the amount is invalid.
+     * @throws {import('webfunction').BadRequestError} INVALID_ARGUMENT - The payment method or capture value is not allowed, or the amount is invalid.
      * @throws {import('webfunction').BadRequestError} NO_INSTALLATION - The terminal is not properly configured with an installation.
      * @throws {import('webfunction').BadRequestError} NOT_ENABLED - This installation is currently disabled.
      * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.

@@ -51,6 +51,8 @@ import { Client } from 'webfunction';
  * @property {string} category - The category of the payment method.
  * @property {boolean} requires_address - Whether the SDK should show billing-address fields for this payment method. This combines the installation's `address_capture` setting with the payment method's address requirement.
  * @property {Array<string>} required_fields - The billing-address fields the SDK should require. Installation-level required capture uses the payment method's configured fields; an empty configuration uses every field except `street_address_2`.
+ * @property {(number|null)} [min_amount] - The lowest payment amount, in the smallest currency unit, that the merchant accepts with this payment method. `null` when there is no minimum. `select-payment-method` rejects a lower amount, so disable the payment method when the payment amount is below it.
+ * @property {(number|null)} [max_amount] - The highest payment amount, in the smallest currency unit, that the merchant accepts with this payment method. `null` when there is no maximum. `select-payment-method` rejects a higher amount, so disable the payment method when the payment amount is above it.
  * @property {Array<BankAttributes>} banks - The banks offering installment plans for this payment method and interest bearer, each with the payment amount range its plans accept. Always empty for payment methods that are not installments.
  */
 
@@ -90,6 +92,7 @@ import { Client } from 'webfunction';
  * @property {string} terminal_name - Display name of the terminal that requested these settings.
  * @property {string} terminal_branch_name - Branch name configured on the terminal, if any.
  * @property {boolean} terminal_kiosk_mode - Whether the terminal is in kiosk mode.
+ * @property {Array<"capture"|"authorize">} terminal_capabilities - Which ways of taking Card Present payments the terminal should offer. `capture` authorizes and captures the payment at once: pass `capture` as true to `initiate-payment-flow`. `authorize` only holds the funds, to be captured later with `capture-payment`: pass `capture` as false. Empty when Card Present is not available on the installation.
  */
 
 /**

@@ -88,6 +88,8 @@ import { Client } from 'webfunction';
  * @property {string} category - The category of the payment method.
  * @property {boolean} requires_address - Whether the SDK should show billing-address fields for this payment method. This combines the installation's `address_capture` setting with the payment method's address requirement.
  * @property {Array<string>} required_fields - The billing-address fields the SDK should require. Installation-level required capture uses the payment method's configured fields; an empty configuration uses every field except `street_address_2`.
+ * @property {(number|null)} [min_amount] - The lowest payment amount, in the smallest currency unit, that the merchant accepts with this payment method. `null` when there is no minimum. `select-payment-method` rejects a lower amount, so disable the payment method when the payment amount is below it.
+ * @property {(number|null)} [max_amount] - The highest payment amount, in the smallest currency unit, that the merchant accepts with this payment method. `null` when there is no maximum. `select-payment-method` rejects a higher amount, so disable the payment method when the payment amount is above it.
  * @property {Array<BankAttributes>} banks - The banks offering installment plans for this payment method and interest bearer, each with the payment amount range its plans accept. Always empty for payment methods that are not installments.
  */
 
@@ -735,6 +737,7 @@ export async function createClient(options = {}) {
      * @throws {import('webfunction').BadRequestError} TOKEN_ALREADY_USED - This single-use token has already been used to create a payment session. Each single-use token can only be used once. Request a new token from `tokenize-card`.
      * @throws {import('webfunction').BadRequestError} NOT_ENABLED - This installation is currently disabled.
      * @throws {import('webfunction').BadRequestError} INSTALLMENT_NOT_ELIGIBLE - The installment plan you provided is not eligible for this payment, for example because the card, amount, or interest bearer does not match the plan, or the plan is no longer offered.
+     * @throws {import('webfunction').BadRequestError} CARD_SCHEME_NOT_ALLOWED - The card scheme of the provided token is not allowed for this payment method.
      * @throws {import('webfunction').UnexpectedStatusCodeError} Non-200, non-400 response.
      * @throws {import('webfunction').JsonParseError} Response body wasn't valid JSON.
      */
